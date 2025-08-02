@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>QEBAS Prototype</title>
+  <link rel="stylesheet" href="styles.css"/>
+</head>
+<body>
+  <div class="container">
+    <h1 class="title">Keystroke Authentication</h1>
+
+    <div id="registerSection" class="card">
+      <h2 class="subtitle">Register</h2>
+      <label>Username: <input type="text" id="regUsername" class="input"/></label>
+      <label>Sequence: <input type="text" id="regSequence" class="input"/></label>
+      <button id="startTrainingBtn" class="btn blue">Start Training</button>
+      <p id="trainingOutput" class="output green"></p>
+      <button onclick="adminViewUsers()" class="btn purple">View Users</button>
+      <button onclick="adminDeleteUser()" class="btn red">Delete User</button>
+      <button onclick="adminMetrics()" class="btn yellow">Show Metrics</button>
+    </div>
+
+    <div id="validateSection" class="card">
+      <h2 class="subtitle">Login</h2>
+      <label>Username: <input type="text" id="valUsername" class="input"/></label>
+      <label>Sequence: <input type="text" id="valSequence" class="input"/></label>
+      <button id="validateBtn" class="btn green">Login</button>
+      <p id="validationOutput" class="output green"></p>
+    </div>
+  </div>
+
+  <script>
+    const startTrainingBtn = document.getElementById("startTrainingBtn");
+    const validateBtn = document.getElementById("validateBtn");
+
+    startTrainingBtn.addEventListener("click", startTraining);
+    validateBtn.addEventListener("click", validateUser);
+
+    async function startTraining() {
+      const username = document.getElementById("regUsername").value;
+      const sequence = document.getElementById("regSequence").value;
+      if (!username || !sequence) {
+        document.getElementById("trainingOutput").textContent = "Please enter both username and sequence.";
+        return;
+      }
+
+      let times = [];
+      for (let i = 0; i < 3; i++) {
+        let start = Date.now();
+        let input = prompt(`Type your sequence (sample ${i + 1}/3):`);
+        let end = Date.now();
+        let time = (end - start) / 1000;
+        if (time > 5) {
+          document.getElementById("trainingOutput").textContent = "Timeout: Sample exceeded 5 seconds.";
+          return;
+        }
+        times.push(time);
+      }
+      const response = await fetch('http://localhost:5000/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, sequence, times })
+      });
+      const data = await response.json();
+      document.getElementById("trainingOutput").textContent = data.message;
+    }
+
+    async function validateUser() {
+      const username = document.getElementById("valUsername").value;
+      const sequence = document.getElementById("valSequence").value;
+      if (!username || !sequence) {
+        document.getElementById("validationOutput").textContent = "Please enter both username and sequence.";
+        return;
+      }
+
+      let start = Date.now();
+      let input = prompt("Type your sequence to login:");
+      let end = Date.now();
+      let time = (end - start) / 1000;
+      if (time > 5) {
+        document.getElementById("validationOutput").textContent = "Timeout: Attempt exceeded 5 seconds.";
+        return;
+      }
+
+      const response = await fetch('http://localhost:5000/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, sequence, typing_time: time })
+      });
+      const data = await response.json();
+      document.getElementById("validationOutput").textContent = data.message;
+    }
+
+    async function adminViewUsers() {
+      const response = await fetch('http://localhost:5000/admin/view');
+      const data = await response.json();
+      document.getElementById("trainingOutput").textContent = JSON.stringify(data, null, 2);
+    }
+
+    async function adminDeleteUser() {
+      const username = prompt("Enter username to delete:");
+      if (username) {
+        const response = await fetch('http://localhost:5000/admin/delete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username })
+        });
+        const data = await response.json();
+        document.getElementById("trainingOutput").textContent = data.message;
+      }
+    }
+
+    async function adminMetrics() {
+      const response = await fetch('http://localhost:5000/admin/metrics');
+      const data = await response.json();
+      document.getElementById("trainingOutput").textContent = JSON.stringify(data, null, 2);
+    }
+  </script>
+</body>
+</html>
